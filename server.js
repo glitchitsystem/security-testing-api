@@ -171,12 +171,27 @@ const authenticateToken = (req, res, next) => {
 // Lecture 54: Input Validation and Sanitization
 // ============================================
 
+// Reusable custom rule: reject strings containing HTML/script tags (XSS prevention)
+const noHtmlTags = (value, helpers) => {
+  if (/<[^>]*>/i.test(value)) {
+    return helpers.error("string.noHtml");
+  }
+  return value;
+};
+
 const userCreationSchema = Joi.object({
-  name: Joi.string().trim().min(2).max(100).required().messages({
-    "string.empty": "Name is required",
-    "string.min": "Name must be at least 2 characters",
-    "string.max": "Name cannot exceed 100 characters",
-  }),
+  name: Joi.string()
+    .trim()
+    .min(2)
+    .max(100)
+    .custom(noHtmlTags)
+    .required()
+    .messages({
+      "string.empty": "Name is required",
+      "string.min": "Name must be at least 2 characters",
+      "string.max": "Name cannot exceed 100 characters",
+      "string.noHtml": "Name must not contain HTML or script tags",
+    }),
   email: Joi.string().trim().email().required().messages({
     "string.email": "Must be a valid email",
     "string.empty": "Email is required",
@@ -184,7 +199,12 @@ const userCreationSchema = Joi.object({
 });
 
 const userUpdateSchema = Joi.object({
-  name: Joi.string().trim().min(2).max(100),
+  name: Joi.string()
+    .trim()
+    .min(2)
+    .max(100)
+    .custom(noHtmlTags)
+    .messages({ "string.noHtml": "Name must not contain HTML or script tags" }),
   email: Joi.string().trim().email(),
 }).min(1);
 
