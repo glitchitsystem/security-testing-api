@@ -540,13 +540,38 @@ app.get("/api/vulnerable/sql-injection-example", (req, res) => {
   // In production, this would be a real SQL injection vulnerability
   const simulatedQuery = `SELECT * FROM users WHERE email = '${email}'`;
 
+  // Simulate SQL injection behavior:
+  // A real SQL database would evaluate the injected payload as part of the WHERE clause.
+  // Patterns like OR '1'='1 always evaluate to true, bypassing the email filter entirely.
+  const sqlInjectionPatterns = [
+    /'\s*or\s*'1'\s*=\s*'1/i, // ' OR '1'='1
+    /'\s*or\s*1\s*=\s*1/i, // ' OR 1=1
+    /'\s*or\s*'[^']+'\s*=\s*'[^']+/i, // ' OR 'x'='x
+    /union\s+select/i, // UNION SELECT
+    /'\s*--/i, // ' --  (comment out rest)
+    /'\s*#/i, // ' #   (MySQL comment)
+  ];
+
+  const isInjected = sqlInjectionPatterns.some((pattern) =>
+    pattern.test(email),
+  );
+
+  // Simulate what the database would return:
+  // - Normal query  → only the matching user
+  // - Injected query → all users (WHERE clause is bypassed)
+  const queryResults = isInjected
+    ? users.map(sanitizeUser)
+    : users.filter((u) => u.email === email).map(sanitizeUser);
+
   res.json({
     message: "⚠️ VULNERABLE SQL INJECTION EXAMPLE (Educational Only)",
     warning: "This endpoint demonstrates what NOT to do",
     simulatedQuery: simulatedQuery,
+    injectionDetected: isInjected,
     advice:
       "Always use parameterized queries, ORMs, or prepared statements instead of string concatenation",
-    result: `In a real database, this would return: ${users.filter((u) => u.email === email)}`,
+    results: queryResults,
+    resultCount: queryResults.length,
   });
 });
 
